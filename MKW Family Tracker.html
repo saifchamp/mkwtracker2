@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MKW Tracker – Saif vs Abu vs Zoya</title>
+<meta name="claude:search" content="A Mario Kart World family tournament tracker. Picks a random course for each of 100 races, you enter finishing positions for Saif, Abu and Zoya, and a leaderboard shows who is winning. Looks like a bright, playful scoreboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--text:#1c2233;--mute:#667;--red:#e52521;--blue:#2a6df4;--line:#dde2ee;--gold:#f7b500;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151f;--card:#1c2133;--text:#eef1fa;--mute:#9aa3bd;--line:#2d3550}}
+:root[data-theme="dark"]{--bg:#12151f;--card:#1c2133;--text:#eef1fa;--mute:#9aa3bd;--line:#2d3550}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px}
+main{max-width:640px;margin:0 auto}
+h1{margin:0 0 4px;font-size:1.6rem;color:var(--red)}
+.sub{color:var(--mute);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--blue)}
+.track{font-size:1.7rem;font-weight:800;margin:4px 0 12px}
+.row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.row b{width:60px}
+.pos{flex:1;min-width:48px;padding:10px 0;border:2px solid var(--line);background:transparent;color:var(--text);border-radius:10px;font-size:1rem;font-weight:700;cursor:pointer}
+.pos.on{background:var(--blue);border-color:var(--blue);color:#fff}
+button.act{padding:10px 14px;border-radius:10px;border:0;font-weight:700;cursor:pointer;font-size:.95rem}
+.go{background:var(--red);color:#fff}.go:disabled{opacity:.4;cursor:not-allowed}
+.sec{background:var(--line);color:var(--text)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.msg{color:var(--red);min-height:1.2em;font-size:.9rem;margin-top:6px}
+.lb{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.lb:last-child{border:0}
+.rank{width:28px;font-size:1.3rem;font-weight:800}
+.nm{flex:1;font-weight:700}
+.pts{font-size:1.3rem;font-weight:800}
+.det{color:var(--mute);font-size:.8rem}
+.win{background:linear-gradient(135deg,var(--gold),#ff8a00);color:#1c2233;text-align:center;border-radius:14px;padding:20px;margin-bottom:14px;font-size:1.4rem;font-weight:800}
+.hist{max-height:220px;overflow-y:auto;font-size:.85rem}
+.hist div{padding:5px 0;border-bottom:1px solid var(--line);color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>🏁 MKW Family Tracker</h1>
+<p class="sub">Saif vs Abu vs Zoya · 100 races · lowest points wins</p>
+<div id="winner"></div>
+<div class="card" id="race"></div>
+<div class="card"><h3 style="margin:0">Leaderboard</h3><div id="lb"></div></div>
+<div class="card"><h3 style="margin:0 0 6px">Race history</h3><div class="hist" id="hist"></div>
+<div class="btns"><button class="act sec" id="undo">Undo last race</button><button class="act sec" id="reset">Reset all</button></div><div class="msg" id="rmsg"></div></div>
+</main>
+<script>
+var TRACKS=["Mario Bros. Circuit","Crown City","Whistletop Summit","DK Spaceport","Desert Hills","Shy Guy Bazaar","Wario Stadium","Airship Fortress","DK Pass","Starview Peak","Sky-High Sundae","Wario Shipyard","Koopa Troopa Beach","Faraway Oasis","Peach Stadium","Peach Beach","Salty Salty Speedway","Dino Dino Jungle","Great ? Block Ruins","Cheep Cheep Falls","Dandelion Depths","Boo Cinema","Dry Bones Burnout","Moo Moo Meadows","Choco Mountain","Toad's Factory","Bowser's Castle","Acorn Heights","Mario Circuit","Rainbow Road"];
+var PLAYERS=["Saif","Abu","Zoya"],TOTAL=100,KEY="mkw-tracker-v1";
+var S={races:[],bag:[],current:null,picks:{}};
+function load(){try{var r=localStorage.getItem(KEY);if(r)S=JSON.parse(r)}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function pickTrack(){if(!S.bag.length)S.bag=shuffle(TRACKS.slice());S.current=S.bag.pop();S.picks={}}
+function totals(){var t={};PLAYERS.forEach(function(p){t[p]={pts:0,w:0}});
+S.races.forEach(function(r){PLAYERS.forEach(function(p){t[p].pts+=r.p[p];if(r.p[p]===1)t[p].w++})});return t}
+function render(){
+var n=S.races.length,done=n>=TOTAL,t=totals();
+var order=PLAYERS.slice().sort(function(a,b){return t[a].pts-t[b].pts||t[b].w-t[a].w});
+var h='<b>Race '+Math.min(n+1,TOTAL)+' of '+TOTAL+'</b> · '+n+' done<div class="bar"><i style="width:'+n+'%"></i></div>';
+if(done){h='<b>All '+TOTAL+' races complete! 🎉</b><div class="bar"><i style="width:100%"></i></div>'}
+else{h+='<div class="track">'+S.current+'</div>';
+PLAYERS.forEach(function(p){h+='<div class="row"><b>'+p+'</b>';
+for(var i=1;i<=3;i++)h+='<button class="pos'+(S.picks[p]===i?' on':'')+'" data-p="'+p+'" data-v="'+i+'">'+(i==1?'1st':i==2?'2nd':'3rd')+'</button>';h+='</div>'});
+h+='<div class="msg" id="msg"></div><div class="btns"><button class="act go" id="submit">Submit race</button><button class="act sec" id="skip">🎲 Re-roll track</button></div>'}
+document.getElementById('race').innerHTML=h;
+var w=document.getElementById('winner');
+if(done){var top=order[0],tie=t[order[1]].pts===t[top].pts&&t[order[1]].w===t[top].w;
+w.innerHTML='<div class="win">'+(tie?'It\'s a tie at the top! 🤝':'🏆 '+top+' wins the tournament!')+'</div>'}else w.innerHTML='';
+var medals=["🥇","🥈","🥉"],l='';
+order.forEach(function(p,i){l+='<div class="lb"><div class="rank">'+medals[i]+'</div><div class="nm">'+p+'<div class="det">'+t[p].w+' race wins</div></div><div class="pts">'+t[p].pts+' pts</div></div>'});
+document.getElementById('lb').innerHTML=l;
+var hh='';S.races.slice().reverse().forEach(function(r,i){hh+='<div>#'+(n-i)+' '+r.t+' — '+PLAYERS.map(function(p){return p+' '+r.p[p]}).join(', ')+'</div>'});
+document.getElementById('hist').innerHTML=hh||'<div>No races yet.</div>';
+document.getElementById('undo').disabled=!n;
+}
+document.addEventListener('click',function(e){var el=e.target;
+if(el.classList.contains('pos')){S.picks[el.dataset.p]=+el.dataset.v;save();render()}
+else if(el.id==='skip'){pickTrack();save();render()}
+else if(el.id==='submit'){var vals=PLAYERS.map(function(p){return S.picks[p]}),m=document.getElementById('msg');
+if(vals.some(function(v){return !v})){m.textContent='Pick a position for everyone.';return}
+if(new Set(vals).size<3){m.textContent='Each position (1st, 2nd, 3rd) can only be used once.';return}
+S.races.push({t:S.current,p:Object.assign({},S.picks)});if(S.races.length<TOTAL)pickTrack();save();render()}
+else if(el.id==='undo'){var r=S.races.pop();if(r){S.current=r.t;S.picks=r.p}save();render()}
+else if(el.id==='reset'){var m2=document.getElementById('rmsg');
+if(el.dataset.arm){S={races:[],bag:[],current:null,picks:{}};pickTrack();save();el.textContent='Reset all';el.dataset.arm='';m2.textContent='';render()}
+else{el.dataset.arm='1';el.textContent='Tap again to confirm reset';m2.textContent='This deletes all results.'}}});
+load();if(!S.current&&S.races.length<TOTAL)pickTrack();render();
+</script>
+</body>
+</html>
